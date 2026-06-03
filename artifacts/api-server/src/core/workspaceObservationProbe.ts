@@ -116,7 +116,7 @@ function runSubProbe(
   let result: unknown;
   try {
     result = runner();
-  } catch {
+  } catch (err) {
     const responseTimeMs = Date.now() - start;
     return {
       probeIndex,
@@ -125,7 +125,7 @@ function runSubProbe(
       responseTimeMs,
       schemaValid: false,
       executionBlockedValid: false,
-      missingFields: ["(module threw an exception)"],
+      missingFields: [`(module threw: ${err instanceof Error ? err.message : String(err)})`],
       passed: false,
       executionBlocked: EXECUTION_BLOCKED,
     };

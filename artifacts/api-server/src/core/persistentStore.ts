@@ -69,7 +69,8 @@ function computeBytesUsed(): number {
   return listKeyFiles().reduce((sum, f) => {
     try {
       return sum + statSync(join(STORE_DIR, f)).size;
-    } catch {
+    } catch (err) {
+      logger.warn({ file: f, err: String(err) }, "Failed to stat store file during size calculation");
       return sum;
     }
   }, 0);

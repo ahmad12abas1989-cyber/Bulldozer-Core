@@ -324,8 +324,8 @@ export function handleProjectQuotaPost(req: IncomingMessage, res: ServerResponse
         timestamp: new Date().toISOString(),
       });
     })
-    .catch(() => {
-      sendError(res, 400, "Invalid JSON body");
+    .catch((err: unknown) => {
+      sendError(res, 400, err instanceof Error ? err.message : "Invalid JSON body");
     });
 }
 

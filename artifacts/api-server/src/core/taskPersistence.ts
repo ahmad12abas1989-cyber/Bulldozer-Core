@@ -156,7 +156,8 @@ export function initTaskPersistence(): void {
   try {
     fs.mkdirSync(STORAGE_DIR, { recursive: true });
   } catch (err) {
-    logger.error({ err: String(err) }, "Task persistence: failed to create storage directory");
+    logger.error({ err: String(err), dir: STORAGE_DIR }, "Task persistence: failed to create storage directory — skipping load");
+    return;
   }
 
   loadPersistedTasks();

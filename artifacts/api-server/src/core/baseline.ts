@@ -118,15 +118,15 @@ export function getBaselineStatus(): BaselineStatusResult {
     const gs = getRuntimeDependencyGraphStatus();
     liveGraphNodes = gs.totalNodes;
     liveCycles = gs.cycleCount;
-  } catch {
-    // graph not yet initialized — values remain 0
+  } catch (err) {
+    logger.debug({ err: String(err) }, "baseline: dependency graph not yet initialized");
   }
 
   try {
     const cs = getCapabilityMatrixStatus();
     liveInvalidRefs = cs.invalidReferenceCount;
-  } catch {
-    // capability matrix not yet initialized — value remains 0
+  } catch (err) {
+    logger.debug({ err: String(err) }, "baseline: capability matrix not yet initialized");
   }
 
   if (!lockData) {

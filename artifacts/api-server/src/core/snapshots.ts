@@ -5,6 +5,7 @@ import { getFreezeStatus, type FreezeState } from "./freezeDetector";
 import { getCrashStatus, type CrashState } from "./crashDetector";
 import { persistSnapshot } from "./snapshotStorage";
 import { emit } from "./eventBus";
+import { logger } from "../lib/logger";
 
 export type SnapshotHealth = "healthy" | "degraded" | "unhealthy";
 
@@ -72,7 +73,7 @@ export function createSnapshot(reason = "manual"): Snapshot {
   try {
     persistSnapshot(snapshot);
   } catch (err) {
-    // storage failure never affects in-memory operation
+    logger.warn({ err: String(err), snapshotId: snapshot.id, reason: snapshot.reason }, "Snapshot storage failed — in-memory operation unaffected");
   }
 
   emit("snapshot:created", "snapshots", {

@@ -561,7 +561,8 @@ function dispatch(req: IncomingMessage, res: ServerResponse): void {
 export function createHttpServer() {
   const server = createServer(dispatch);
 
-  server.on("clientError", (_err: Error, socket: Duplex) => {
+  server.on("clientError", (err: Error, socket: Duplex) => {
+    logger.warn({ err: String(err) }, "Client connection error");
     if (!socket.writable) return;
     const requestId = randomBytes(8).toString("hex");
     const body = JSON.stringify({ error: "Bad Request" });

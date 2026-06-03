@@ -39,6 +39,12 @@ import { getSessionContextStatus } from "./sessionContext";
 import { getLifecycleLedgerStatus } from "./requestLifecycleLedger";
 import { getProjectRegistryStatus } from "./projectRegistry";
 import { getWidgetRegistryHealthStatus } from "./widgetRegistryHealth";
+import { logger } from "../lib/logger";
+
+function failCheck(name: string, label: string, err: unknown): Check {
+  logger.warn({ check: name, err: String(err) }, `Health check failed: ${label}`);
+  return { name, status: "fail", detail: `${label} internal error` };
+}
 
 export type HealthStatus = "healthy" | "degraded" | "unhealthy";
 export type CheckStatus = "pass" | "warn" | "fail";
@@ -157,8 +163,8 @@ function runChecks(
           ? `Timeline at ${timelineSize}/200 events (near limit)`
           : `Timeline operational, ${timelineSize} events recorded`,
     };
-  } catch {
-    timelineCheck = { name: "timeline", status: "fail", detail: "Timeline internal error" };
+  } catch (err) {
+    timelineCheck = failCheck("timeline", "Timeline", err);
   }
   checks.push(timelineCheck);
 
@@ -173,8 +179,8 @@ function runChecks(
           ? `Event bus overloaded: ${stats.activeSubscriptions} active subscriptions`
           : `Event bus operational, ${stats.totalEmitted} events emitted`,
     };
-  } catch {
-    eventBusCheck = { name: "event_bus", status: "fail", detail: "Event bus internal error" };
+  } catch (err) {
+    eventBusCheck = failCheck("event_bus", "Event bus", err);
   }
   checks.push(eventBusCheck);
 
@@ -189,8 +195,8 @@ function runChecks(
           ? `Watchdog operational, ${wd.degradedCount} degraded observations`
           : `Watchdog degraded: ${wd.degradedCount} observations, ${wd.missedHealthChecks} missed checks`,
     };
-  } catch {
-    watchdogCheck = { name: "watchdog", status: "fail", detail: "Watchdog internal error" };
+  } catch (err) {
+    watchdogCheck = failCheck("watchdog", "Watchdog", err);
   }
   checks.push(watchdogCheck);
 
@@ -204,8 +210,8 @@ function runChecks(
         ? `Restart recommended (blocked): ${rs.recommendationReason}`
         : `No restart needed, ${rs.recommendationCount} total recommendations`,
     };
-  } catch {
-    restartSupervisorCheck = { name: "restart_supervisor", status: "fail", detail: "Restart supervisor internal error" };
+  } catch (err) {
+    restartSupervisorCheck = failCheck("restart_supervisor", "Restart supervisor", err);
   }
   checks.push(restartSupervisorCheck);
 
@@ -217,8 +223,8 @@ function runChecks(
       status: "pass",
       detail: `Sandbox operational, ${ps.registeredPluginCount} plugin(s) registered, all permissions denied`,
     };
-  } catch {
-    pluginSandboxCheck = { name: "plugin_sandbox", status: "fail", detail: "Plugin sandbox internal error" };
+  } catch (err) {
+    pluginSandboxCheck = failCheck("plugin_sandbox", "Plugin sandbox", err);
   }
   checks.push(pluginSandboxCheck);
 
@@ -233,8 +239,8 @@ function runChecks(
         ? `Runtime state persistence stale — last saved: ${rs.lastSavedAt ?? "never"}`
         : `Runtime state persisted ${rs.saveCount} time(s), last at ${rs.lastSavedAt}`,
     };
-  } catch {
-    runtimeStateCheck = { name: "runtime_state_persistence", status: "fail", detail: "Runtime state persistence internal error" };
+  } catch (err) {
+    runtimeStateCheck = failCheck("runtime_state_persistence", "Runtime state persistence", err);
   }
   checks.push(runtimeStateCheck);
 
@@ -249,8 +255,8 @@ function runChecks(
           ? `${rt.activeObservationCount} active recovery condition(s): ${Object.entries(rt.severitySummary).filter(([, v]) => v > 0).map(([k, v]) => `${v} ${k}`).join(", ")}`
           : `No active recovery conditions, ${rt.totalTrackedConditions} total tracked`,
     };
-  } catch {
-    recoveryTrackerCheck = { name: "recovery_tracker", status: "fail", detail: "Recovery tracker internal error" };
+  } catch (err) {
+    recoveryTrackerCheck = failCheck("recovery_tracker", "Recovery tracker", err);
   }
   checks.push(recoveryTrackerCheck);
 
@@ -267,8 +273,8 @@ function runChecks(
             ? `Hardened — ${h.blockedCount} blocked, ${h.warningCount} warning(s), last: ${h.lastViolationType}`
             : `${h.warningCount} warning(s) recorded, last: ${h.lastViolationType}`,
     };
-  } catch {
-    hardeningCheck = { name: "hardening", status: "fail", detail: "Hardening internal error" };
+  } catch (err) {
+    hardeningCheck = failCheck("hardening", "Hardening", err);
   }
   checks.push(hardeningCheck);
 
@@ -285,8 +291,8 @@ function runChecks(
             ? `Config degraded — ${sc.warnings.length} warning(s): ${sc.warnings[0]}`
             : `Config unsafe — ${sc.missingCount} required key(s) missing`,
     };
-  } catch {
-    secureConfigCheck = { name: "secure_config", status: "fail", detail: "Secure config internal error" };
+  } catch (err) {
+    secureConfigCheck = failCheck("secure_config", "Secure config", err);
   }
   checks.push(secureConfigCheck);
 
@@ -303,8 +309,8 @@ function runChecks(
             ? `${tq.blockedTasks} blocked task(s), ${tq.queuedTasks} queued, execution blocked: ${tq.executionBlocked}`
             : `${tq.queuedTasks} queued task(s), execution blocked: ${tq.executionBlocked}`,
     };
-  } catch {
-    taskQueueCheck = { name: "task_queue", status: "fail", detail: "Task queue internal error" };
+  } catch (err) {
+    taskQueueCheck = failCheck("task_queue", "Task queue", err);
   }
   checks.push(taskQueueCheck);
 
@@ -321,8 +327,8 @@ function runChecks(
             ? `${te.warningTasks} warning task(s), ${te.approvedTasks} approved, ${te.blockedTasks} blocked, execution blocked: ${te.executionStillBlocked}`
             : `${te.totalEvaluations} evaluated — ${te.approvedTasks} approved, ${te.blockedTasks} blocked, execution blocked: ${te.executionStillBlocked}`,
     };
-  } catch {
-    taskEvalCheck = { name: "task_evaluation", status: "fail", detail: "Task evaluation internal error" };
+  } catch (err) {
+    taskEvalCheck = failCheck("task_evaluation", "Task evaluation", err);
   }
   checks.push(taskEvalCheck);
 
@@ -340,8 +346,8 @@ function runChecks(
             ? `${tp.blockedCount} blocked, ${tp.approvalRequiredCount} approval-required, ${tp.allowedCount} allowed, execution blocked: ${tp.executionBlocked}`
             : `${tp.totalPolicyEvaluations} evaluated — ${tp.allowedCount} allowed, ${tp.warningCount} warned, execution blocked: ${tp.executionBlocked}`,
     };
-  } catch {
-    taskPolicyCheck = { name: "task_policy", status: "fail", detail: "Task policy engine internal error" };
+  } catch (err) {
+    taskPolicyCheck = failCheck("task_policy", "Task policy engine", err);
   }
   checks.push(taskPolicyCheck);
 
@@ -358,8 +364,8 @@ function runChecks(
           ? `Task persistence operational — no tasks saved yet, execution blocked: ${tp.executionBlocked}`
           : `${tp.persistedTaskCount} task(s) persisted, last saved: ${tp.lastSavedAt}, execution blocked: ${tp.executionBlocked}`,
     };
-  } catch {
-    taskPersistenceCheck = { name: "task_persistence", status: "fail", detail: "Task persistence internal error" };
+  } catch (err) {
+    taskPersistenceCheck = failCheck("task_persistence", "Task persistence", err);
   }
   checks.push(taskPersistenceCheck);
 
@@ -377,8 +383,8 @@ function runChecks(
           ? `${qo.blockedCount} blocked, ${qo.approvalRequiredCount} approval-required, ${qo.readyCount} ready, execution blocked: ${qo.executionBlocked}`
           : `${qo.totalQueued} task(s) in plan, ${qo.readyCount} ready, orchestration mode: ${qo.orchestrationMode}`,
     };
-  } catch {
-    queueOrchestratorCheck = { name: "queue_orchestration", status: "fail", detail: "Queue orchestrator internal error" };
+  } catch (err) {
+    queueOrchestratorCheck = failCheck("queue_orchestration", "Queue orchestrator", err);
   }
   checks.push(queueOrchestratorCheck);
 
@@ -394,8 +400,8 @@ function runChecks(
           ? `${tl.rejectedTransitions} rejected transition(s), ${tl.allowedTransitions} allowed, ${tl.trackedTaskCount} task(s) tracked, execution blocked: ${tl.executionBlocked}`
           : `${tl.trackedTaskCount} task(s) tracked, ${tl.allowedTransitions} transition(s) recorded, execution blocked: ${tl.executionBlocked}`,
     };
-  } catch {
-    taskLifecycleCheck = { name: "task_lifecycle", status: "fail", detail: "Task lifecycle internal error" };
+  } catch (err) {
+    taskLifecycleCheck = failCheck("task_lifecycle", "Task lifecycle", err);
   }
   checks.push(taskLifecycleCheck);
 
@@ -415,12 +421,8 @@ function runChecks(
           ? `Retention near limit: ${rs.activeSnapshotCount}/${rs.maxActiveSnapshots} active snapshots, ${rs.archivedSnapshotCount} archived`
           : `${rs.activeSnapshotCount} active snapshot(s), ${rs.archivedSnapshotCount} archived, last: ${rs.lastSnapshotReason ?? "none"}`,
     };
-  } catch {
-    runtimeSnapshotCheck = {
-      name: "runtime_snapshot",
-      status: "fail",
-      detail: "Runtime snapshot system internal error",
-    };
+  } catch (err) {
+    runtimeSnapshotCheck = failCheck("runtime_snapshot", "Runtime snapshot system", err);
   }
   checks.push(runtimeSnapshotCheck);
 
@@ -444,12 +446,8 @@ function runChecks(
             ? `Event retention near limit: ${reb.retainedEventCount}/${reb.maxRetainedEvents} events retained`
             : `Runtime event bus operational, ${reb.totalEmitted} events emitted, ${reb.activeSubscriberCount} subscriber(s)`,
     };
-  } catch {
-    runtimeEventBusCheck = {
-      name: "runtime_event_bus",
-      status: "fail",
-      detail: "Runtime event bus internal error",
-    };
+  } catch (err) {
+    runtimeEventBusCheck = failCheck("runtime_event_bus", "Runtime event bus", err);
   }
   checks.push(runtimeEventBusCheck);
 
@@ -469,12 +467,8 @@ function runChecks(
           ? `Command gateway active — ${cg.totalBlocked} blocked, ${cg.totalApprovalRequired} pending approval, ${cg.totalEvaluated} evaluated`
           : `Command gateway operational — ${cg.totalReceived} received, ${cg.totalEvaluated} evaluated, no blocked commands`,
     };
-  } catch {
-    commandGatewayCheck = {
-      name: "command_gateway",
-      status: "fail",
-      detail: "Command gateway internal error",
-    };
+  } catch (err) {
+    commandGatewayCheck = failCheck("command_gateway", "Command gateway", err);
   }
   checks.push(commandGatewayCheck);
 
@@ -499,12 +493,8 @@ function runChecks(
             ? `Registry active — ${rsr.registeredSubsystemCount} subsystems registered; ${rsr.degradedCount} degraded, ${rsr.blockedCount} blocked, ${rsr.unhealthyCount} unhealthy`
             : `Registry operational — ${rsr.registeredSubsystemCount} subsystems registered, core subsystems present`,
     };
-  } catch {
-    runtimeStateRegistryCheck = {
-      name: "runtime_state_registry",
-      status: "fail",
-      detail: "Runtime state registry internal error",
-    };
+  } catch (err) {
+    runtimeStateRegistryCheck = failCheck("runtime_state_registry", "Runtime state registry", err);
   }
   checks.push(runtimeStateRegistryCheck);
 
@@ -524,12 +514,8 @@ function runChecks(
           ? `Dependency graph active — ${dg.totalNodes} nodes, ${dg.cycleCount} cycle(s) detected`
           : `Dependency graph operational — ${dg.totalNodes} nodes, max depth ${dg.maxDepth}, no cycles`,
     };
-  } catch {
-    dependencyGraphCheck = {
-      name: "runtime_dependency_graph",
-      status: "fail",
-      detail: "Runtime dependency graph internal error",
-    };
+  } catch (err) {
+    dependencyGraphCheck = failCheck("runtime_dependency_graph", "Runtime dependency graph", err);
   }
   checks.push(dependencyGraphCheck);
 
@@ -549,12 +535,8 @@ function runChecks(
           ? `Capability matrix active — ${cm.totalSubsystems} subsystems, ${cm.invalidReferenceCount} invalid reference(s) detected`
           : `Capability matrix operational — ${cm.totalSubsystems} subsystems, ${cm.totalReadCapabilities} read, ${cm.totalWriteCapabilities} write, ${cm.totalEmitCapabilities} emit capabilities, all valid`,
     };
-  } catch {
-    capabilityMatrixCheck = {
-      name: "runtime_capability_matrix",
-      status: "fail",
-      detail: "Runtime capability matrix internal error",
-    };
+  } catch (err) {
+    capabilityMatrixCheck = failCheck("runtime_capability_matrix", "Runtime capability matrix", err);
   }
   checks.push(capabilityMatrixCheck);
 
@@ -574,12 +556,8 @@ function runChecks(
           ? `Baseline intact — ${bl.endpointCount.live} endpoints, ${bl.subsystemCount.live} subsystems, ${bl.graphNodeCount.live} nodes, ${bl.cycleCount.live} cycles, ${bl.invalidReferenceCount.live} invalid refs`
           : `Baseline drift detected — endpoints: ${bl.endpointCount.live}/${bl.endpointCount.baseline}, subsystems: ${bl.subsystemCount.live}/${bl.subsystemCount.baseline}, nodes: ${bl.graphNodeCount.live}/${bl.graphNodeCount.baseline}`,
     };
-  } catch {
-    baselineLockCheck = {
-      name: "baseline_lock",
-      status: "fail",
-      detail: "Baseline lock internal error",
-    };
+  } catch (err) {
+    baselineLockCheck = failCheck("baseline_lock", "Baseline lock", err);
   }
   checks.push(baselineLockCheck);
 
@@ -593,12 +571,8 @@ function runChecks(
         ? `Identity access operational — ${ia.actorTypes.length} actor types, ${ia.roleCount} roles, execute always blocked`
         : "Identity access foundation not yet initialized",
     };
-  } catch {
-    identityAccessCheck = {
-      name: "identity_access",
-      status: "fail",
-      detail: "Identity access internal error",
-    };
+  } catch (err) {
+    identityAccessCheck = failCheck("identity_access", "Identity access", err);
   }
   checks.push(identityAccessCheck);
 
@@ -612,12 +586,8 @@ function runChecks(
         ? `Access enforcement operational — ${ae.routePolicyCount} route policies, mode: ${ae.enforcementMode}, execution blocked`
         : "Access enforcement layer not yet initialized",
     };
-  } catch {
-    accessEnforcementCheck = {
-      name: "access_enforcement",
-      status: "fail",
-      detail: "Access enforcement internal error",
-    };
+  } catch (err) {
+    accessEnforcementCheck = failCheck("access_enforcement", "Access enforcement", err);
   }
   checks.push(accessEnforcementCheck);
 
@@ -631,12 +601,8 @@ function runChecks(
         ? `Audit log operational — ${al.entryCount}/${al.capacity} entries, newest: ${al.newestEntryAt ?? "none"}`
         : "Audit log not yet initialized",
     };
-  } catch {
-    auditLogCheck = {
-      name: "audit_log",
-      status: "fail",
-      detail: "Audit log internal error",
-    };
+  } catch (err) {
+    auditLogCheck = failCheck("audit_log", "Audit log", err);
   }
   checks.push(auditLogCheck);
 
@@ -650,12 +616,8 @@ function runChecks(
         ? `Session context operational — ${sc.sessionCount}/${sc.capacity} sessions, role: ${sc.defaultRole}, actorType: ${sc.defaultActorType}`
         : "Session context not yet initialized",
     };
-  } catch {
-    sessionContextCheck = {
-      name: "session_context",
-      status: "fail",
-      detail: "Session context internal error",
-    };
+  } catch (err) {
+    sessionContextCheck = failCheck("session_context", "Session context", err);
   }
   checks.push(sessionContextCheck);
 
@@ -683,12 +645,8 @@ function runChecks(
         detail: `Lifecycle ledger operational — ${ll.recordCount}/${ll.capacity} records, p50: ${p50 !== null ? p50 + "ms" : "N/A"}, slow: 0/${ll.slowThresholdMs}ms`,
       };
     }
-  } catch {
-    lifecycleLedgerCheck = {
-      name: "request_lifecycle_ledger",
-      status: "fail",
-      detail: "Request lifecycle ledger internal error",
-    };
+  } catch (err) {
+    lifecycleLedgerCheck = failCheck("request_lifecycle_ledger", "Request lifecycle ledger", err);
   }
   checks.push(lifecycleLedgerCheck);
 
@@ -714,12 +672,8 @@ function runChecks(
         detail: `Persistent store operational — ${ps.keyCount}/${ps.maxKeys} keys, ${ps.bytesUsed} bytes`,
       };
     }
-  } catch {
-    persistentStoreCheck = {
-      name: "persistent_store",
-      status: "fail",
-      detail: "Persistent store internal error",
-    };
+  } catch (err) {
+    persistentStoreCheck = failCheck("persistent_store", "Persistent store", err);
   }
   checks.push(persistentStoreCheck);
 
@@ -735,12 +689,8 @@ function runChecks(
           : `Project registry operational — ${pr.projectCount}/${pr.maxProjects} projects`
         : "Project registry not yet initialized",
     };
-  } catch {
-    projectRegistryCheck = {
-      name: "project_registry",
-      status: "fail",
-      detail: "Project registry internal error",
-    };
+  } catch (err) {
+    projectRegistryCheck = failCheck("project_registry", "Project registry", err);
   }
   checks.push(projectRegistryCheck);
 
@@ -752,12 +702,8 @@ function runChecks(
       status: wch.registryHealthy ? "pass" : "fail",
       detail: wch.detail,
     };
-  } catch {
-    widgetContractRegistryCheck = {
-      name: "widget_contract_registry",
-      status: "fail",
-      detail: "Widget contract registry health check internal error",
-    };
+  } catch (err) {
+    widgetContractRegistryCheck = failCheck("widget_contract_registry", "Widget contract registry health check", err);
   }
   checks.push(widgetContractRegistryCheck);
 

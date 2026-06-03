@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { logger } from "../lib/logger";
 
 export interface BusEvent {
   id: string;
@@ -49,8 +50,8 @@ export function emit(
     for (const handler of handlers) {
       try {
         handler(event);
-      } catch {
-        // handler errors are swallowed — the bus never throws
+      } catch (err) {
+        logger.warn({ eventName, err: String(err) }, "Event bus: handler threw — isolated");
       }
     }
   }

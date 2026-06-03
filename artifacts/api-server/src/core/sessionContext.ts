@@ -131,7 +131,8 @@ function resolvePermissions(role: Role): PermissionEntry[] {
     if (roleDef) {
       return roleDef.permissions.map((p) => ({ ...p }));
     }
-  } catch {
+  } catch (err) {
+    logger.warn({ role, err: String(err) }, "Failed to resolve permissions for role");
   }
   return [];
 }

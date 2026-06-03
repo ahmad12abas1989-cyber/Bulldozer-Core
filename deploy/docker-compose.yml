@@ -1,0 +1,60 @@
+# Bulldozer Mother Core — docker-compose.yml
+# Production single-service compose stack.
+# No AI. No workers. No autonomous loops. No self-healing.
+# Mother Core remains frozen and approval-gated.
+#
+# Usage:
+#   docker compose --env-file .env up -d
+#   docker compose logs -f
+#   docker compose down
+
+version: "3.9"
+
+services:
+  api:
+    image: bulldozer-core:latest
+    # To build instead of pull:
+    # build:
+    #   context: ..
+    #   dockerfile: deploy/Dockerfile
+    container_name: bulldozer-core
+    restart: unless-stopped
+
+    ports:
+      - "${HOST_PORT:-8080}:${PORT:-8080}"
+
+    environment:
+      NODE_ENV: production
+      PORT: "${PORT:-8080}"
+      LOG_LEVEL: "${LOG_LEVEL:-info}"
+      SESSION_SECRET: "${SESSION_SECRET}"
+
+    volumes:
+      # Persistent storage — bind-mount a host directory so data survives container restarts.
+      # Create and chown this directory before first run:
+      #   sudo mkdir -p /opt/bulldozer/storage
+      #   sudo chown 1000:1000 /opt/bulldozer/storage
+      - "${STORAGE_PATH:-/opt/bulldozer/storage}:/app/storage"
+
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:${PORT:-8080}/api/healthz"]
+      interval: 10s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+    # Resource limits — adjust for your VPS tier
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+          cpus: "1.0"
+        reservations:
+          memory: 128M
+          cpus: "0.25"
